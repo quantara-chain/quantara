@@ -71,6 +71,8 @@ pub struct Chain {
     /// Already-minted coins held for the per-block miner drip. Not a UTXO.
     vault: u64,
     registry: HashMap<[u8; 32], TokenMeta>,
+    /// True while open() replays stored blocks. Replay must never rewrite the block files.
+    replaying: bool,
 }
 
 impl Chain {
@@ -89,6 +91,7 @@ impl Chain {
             burned: 0,
             vault: 0,
             registry: HashMap::new(),
+            replaying: false,
         };
         let files = chain.block_files()?;
         if files.is_empty() {
@@ -97,6 +100,7 @@ impl Chain {
             return Ok(chain);
         }
         let now = now_unix();
+        chain.replaying = true;
         for (i, path) in files.iter().enumerate() {
             let bytes = fs::read(path)?;
             let block = Block::decode(&bytes)?;
@@ -111,6 +115,7 @@ impl Chain {
             }
             chain.connect(block, now)?;
         }
+        chain.replaying = false;
         Ok(chain)
     }
 
@@ -237,7 +242,13 @@ impl Chain {
         }
         match self.reorg_to(hash) {
             Ok(()) => {
-                self.persist()?;
+                if !self.replaying {
+                    if parent == old_tip {
+                        self.persist_tip(height, &hash)?;
+                    } else {
+                        self.persist()?;
+                    }
+                }
                 if parent == old_tip {
                     Ok(ConnectResult::Extended { height, hash })
                 } else {
@@ -750,6 +761,16 @@ impl Chain {
         }
         files.sort();
         Ok(files)
+    }
+
+    /// Append one block file for the new tip instead of rewriting the whole chain.
+    fn persist_tip(&self, height: u64, hash: &Hash) -> Result<()> {
+        let live = self.dir.join("blocks");
+        fs::create_dir_all(&live)?;
+        let tmp = live.join(format!("{height:08}.tmp"));
+        fs::write(&tmp, self.blocks[hash].encode())?;
+        fs::rename(&tmp, live.join(format!("{height:08}.bin")))?;
+        Ok(())
     }
 
     fn persist(&self) -> Result<()> {

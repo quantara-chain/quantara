@@ -579,3 +579,18 @@ fn status_peers(rpc: &str) -> u64 {
 fn _tx_unused(tx: Transaction) -> Hash {
     tx.txid()
 }
+
+#[test]
+fn reopening_a_datadir_keeps_every_block() {
+    let wallet = WalletKeys::generate();
+    let (dir, mut chain) = open_chain("reopen");
+    mine_n(&mut chain, &wallet, 5);
+    let tip = chain.tip_hash();
+    drop(chain);
+    let again = Chain::open(&dir).unwrap();
+    assert_eq!(again.height(), 5);
+    assert_eq!(again.tip_hash(), tip);
+    drop(again);
+    let third = Chain::open(&dir).unwrap();
+    assert_eq!(third.height(), 5);
+}
