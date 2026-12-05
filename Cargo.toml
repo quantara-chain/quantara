@@ -20,7 +20,7 @@ name = "qnta-miner"
 path = "src/bin/qnta-miner.rs"
 
 [workspace]
-members = [".", "qnta-wasm"]
+members = [".", "qnta-wasm", "bridge"]
 resolver = "2"
 
 [dependencies]

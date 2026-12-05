@@ -1,0 +1,24 @@
+[package]
+name = "qnta-relayer"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+description = "Custodial QNTA to wQNTA relayer"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "qnta-relayer"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+bs58 = "0.5"
+ed25519-dalek = { version = "2", default-features = false, features = ["alloc"] }
+hex = "0.4"
+quantara = { path = ".." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tiny_http = "0.12"
+ureq = "2.12"

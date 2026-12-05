@@ -893,6 +893,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnta-relayer"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "bs58",
+ "ed25519-dalek",
+ "hex",
+ "quantara",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tiny_http",
+ "ureq",
+]
+
+[[package]]
 name = "qnta-wasm"
 version = "0.1.0"
 dependencies = [

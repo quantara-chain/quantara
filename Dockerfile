@@ -6,6 +6,7 @@ RUN (rustup show active-toolchain || rustup toolchain install) && rustup target 
 RUN cargo install wasm-bindgen-cli --version 0.2.130 --locked
 COPY . .
 RUN cargo build --release --bins \
+ && cargo build --release -p qnta-relayer --bin qnta-relayer \
  && cargo build --release --target wasm32-unknown-unknown -p qnta-wasm \
  && wasm-bindgen --target web --out-dir /src/web/wallet/pkg \
       /src/target/wasm32-unknown-unknown/release/qnta_wasm.wasm
@@ -20,6 +21,7 @@ COPY --from=build /src/target/release/qnta-explorer /usr/local/bin/qnta-explorer
 COPY --from=build /src/target/release/qnta-faucet /usr/local/bin/qnta-faucet
 COPY --from=build /src/target/release/qnta-anchor /usr/local/bin/qnta-anchor
 COPY --from=build /src/target/release/qnta-fees /usr/local/bin/qnta-fees
+COPY --from=build /src/target/release/qnta-relayer /usr/local/bin/qnta-relayer
 COPY --from=build /src/web /opt/quantara/web
 COPY --from=build /src/assets /opt/quantara/assets
 COPY scripts/serve-wallet.sh /usr/local/bin/serve-wallet

@@ -143,6 +143,7 @@ Trust, stated directly. This is a custodial MVP, not a trustless bridge.
 - Devnet leaves the mint authority on the payer key. Move it to a multisig before any value that matters.
 - `scripts/solana/wqnta-devnet.sh` prints the mint and pool steps. It talks to Solana only when `QNTA_BRIDGE_DRY_RUN=0` and `SOLANA_KEYPAIR` is a path. The key is never written into the repo.
 - Seed the wQNTA/SOL pool only with wQNTA that has a matching native lock. The pump.fun token/wQNTA pool is the second market in `scripts/solana/pools.sh`. The default buyback does not buy the pump.fun token.
+- The live lock/mint relayer is `qnta-relayer`. It is centralized. See [docs/bridge.md](docs/bridge.md). The mainnet mint is `6BWWdhKPgCwgD9NRvFHXjkuoSxpCxJ4oPWpiWAVSZRDd`.
 
 ```bash
 ./scripts/solana/wqnta-devnet.sh

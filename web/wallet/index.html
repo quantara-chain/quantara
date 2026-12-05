@@ -17,6 +17,8 @@
     code, textarea { font-family: ui-monospace, monospace; font-size: 0.85em; }
     .warn { background: #fff4d6; padding: 0.6rem 0.8rem; }
     label { display: block; }
+    nav button { margin-right: 0.5rem; }
+    .tabs { margin: 1rem 0; }
   </style>
 </head>
 <body>
@@ -35,6 +37,11 @@
     <p>Address<br><code id="address"></code></p>
     <p>Payment code<br><textarea id="paycode" rows="6" readonly></textarea></p>
     <p>Balance <strong id="balance">…</strong></p>
+    <div class="tabs">
+      <button id="tab-wallet" type="button">Wallet</button>
+      <button id="tab-bridge" type="button">Bridge</button>
+    </div>
+    <div id="wallet-panel">
     <h2>Receive</h2>
     <p>Share the address. This page registers the payment code with the node so a short address can be paid.</p>
     <h2>Send</h2>
@@ -46,6 +53,22 @@
     <h2>Backup</h2>
     <button id="backup">Download seed</button>
     <button id="lock">Lock</button>
+    </div>
+    <div id="bridge-panel" hidden>
+      <h2>Bridge</h2>
+      <p class="warn">The relayer is centralized. It holds the mint authority and the QNTA vault. A multisig is planned and is not what this page talks to. Check the bridge status before you lock coins.</p>
+      <label>Bridge status URL <input id="bridge-url" placeholder="https://your-bridge.example"></label>
+      <button id="bridge-load" type="button">Load vault</button>
+      <p id="bridge-status"></p>
+      <label>Your Solana address <input id="sol-dest" placeholder="base58 pubkey that will receive wQNTA"></label>
+      <label>Amount (QNTA) <input id="bridge-amount" value="1"></label>
+      <button id="bridge-lock" type="button">Lock QNTA for wQNTA</button>
+      <p id="bridge-out"></p>
+      <h2>Release</h2>
+      <p>On Solana, burn wQNTA of mint <code>6BWWdhKPgCwgD9NRvFHXjkuoSxpCxJ4oPWpiWAVSZRDd</code> (Token-2022). Put this address in an SPL Memo in the same transaction:</p>
+      <p><code id="bridge-address"></code></p>
+      <p>After the burn is finalized, the relayer sends the same amount of QNTA here. It will not invent a payment if it did not see the burn.</p>
+    </div>
   </div>
   <script type="module">
     const nodeInput = document.querySelector("#node");
@@ -120,6 +143,7 @@
       document.querySelector("#open").hidden = false;
       document.querySelector("#address").textContent = wallet.address;
       document.querySelector("#paycode").value = wallet.paycode;
+      document.querySelector("#bridge-address").textContent = wallet.address;
       refresh();
     }
 
@@ -173,6 +197,45 @@
       a.href = URL.createObjectURL(blob);
       a.download = "quantara-seed.txt";
       a.click();
+    };
+    document.querySelector("#tab-wallet").onclick = () => {
+      document.querySelector("#wallet-panel").hidden = false;
+      document.querySelector("#bridge-panel").hidden = true;
+    };
+    document.querySelector("#tab-bridge").onclick = () => {
+      document.querySelector("#wallet-panel").hidden = true;
+      document.querySelector("#bridge-panel").hidden = false;
+    };
+    document.querySelector("#bridge-load").onclick = async () => {
+      const out = document.querySelector("#bridge-status");
+      try {
+        const url = document.querySelector("#bridge-url").value.trim().replace(/\/$/, "");
+        const response = await fetch(url + "/status");
+        const body = await response.json();
+        if (!response.ok) throw new Error(JSON.stringify(body));
+        session.vault = body.vault_address;
+        const supply = body.wqnta_supply === null ? "unavailable" : body.wqnta_supply;
+        out.textContent = `Vault ${body.vault_address || "(not configured)"} · locked ${body.locked_qnta} · wQNTA supply ${supply} · dry-run ${body.dry_run} · paused ${body.paused}`;
+      } catch (e) { out.textContent = e.message; }
+    };
+    document.querySelector("#bridge-lock").onclick = async () => {
+      const out = document.querySelector("#bridge-out");
+      try {
+        if (!session.vault) throw new Error("Load the vault first");
+        const sol = document.querySelector("#sol-dest").value.trim();
+        if (!sol) throw new Error("Enter the Solana address that should receive wQNTA");
+        let to = session.vault;
+        if (to.length < 200) {
+          const looked = await rpc("/paycode?id=" + encodeURIComponent(to));
+          to = looked.paycode;
+        }
+        const wasm = await loadWasm();
+        const chain = await allBlocks();
+        const built = JSON.parse(wasm.build_payment(session.seed_hex, JSON.stringify(chain.blocks), chain.tip, to, document.querySelector("#bridge-amount").value, sol));
+        if (built.error) throw new Error(built.error);
+        const posted = await rpc("/tx", { method: "POST", body: built.tx_hex });
+        out.textContent = "Locked in " + posted.txid + ". wQNTA is minted after the bridge's confirmations, not by this page.";
+      } catch (e) { out.textContent = e.message; }
     };
     document.querySelector("#lock").onclick = () => {
       session = null;

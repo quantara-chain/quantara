@@ -107,3 +107,26 @@ services:
         value: "1"
       - key: QNTA_OWNER_ADDRESS
         sync: false
+
+  # Not auto-deployed. Free instances have no disk: bridge-state.json is lost on restart.
+  - type: web
+    name: qnta-bridge
+    runtime: docker
+    plan: free
+    autoDeployTrigger: off
+    dockerfilePath: ./Dockerfile
+    dockerCommand: qnta-relayer
+    healthCheckPath: /health
+    envVars:
+      - key: QNTA_NODE_RPC
+        value: http://qnta-seed-1:10000
+      - key: SOLANA_RPC_URL
+        value: https://api.mainnet-beta.solana.com
+      - key: BRIDGE_DRY_RUN
+        value: "1"
+      - key: BRIDGE_CONFIRMATIONS
+        value: "6"
+      - key: BRIDGE_QNTA_KEY
+        sync: false
+      - key: SOLANA_MINT_KEYPAIR
+        sync: false
