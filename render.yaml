@@ -1,18 +1,18 @@
-# Public Quantara testnet. Render assigns https://<name>.onrender.com.
-# Seed nodes keep chain data on a disk. P2P uses the private network on port 18444.
-# The public HTTP port is $PORT (10000 unless you change it).
-#
-# Before the anchor service can publish, set ANCHOR_KEYPAIR to the path of the
-# keypair for F4HpJ9q4RUvVNp53LKDtPB52KFTVGN2ui9q7ZmnjUe5D and fund that address
-# with a little SOL. The keypair is not in this repo. Leave it unset and the
-# service records dry-run anchors.
+# Public Quantara testnet on Render (low-cost layout, about $7.25/mo).
+#   qnta-seed-1    starter + 1 GB disk. Runs the node and a throttled miner (one block a minute).
+#   qnta-explorer  free. Cold starts after 15 idle minutes are fine.
+#   qnta-wallet    free.
+#   qnta-faucet    free. Its wallet is ephemeral and mines its own mature coins on demand.
+# Free services cannot use private networking, so they reach the seed over its public URL.
+# The full seven-service layout (second seed, anchor, fees) is kept in deploy/render.full.yaml.
 
 services:
   - type: web
     name: qnta-seed-1
     runtime: docker
+    plan: starter
     dockerfilePath: ./Dockerfile
-    dockerCommand: qntad --datadir /var/qnta --listen 0.0.0.0:18444 --rpc 0.0.0.0:10000
+    dockerCommand: seed-entry
     healthCheckPath: /status
     disk:
       name: qnta-seed-1
@@ -20,90 +20,36 @@ services:
       sizeGB: 1
 
   - type: web
-    name: qnta-seed-2
-    runtime: docker
-    dockerfilePath: ./Dockerfile
-    dockerCommand: qntad --datadir /var/qnta --listen 0.0.0.0:18444 --rpc 0.0.0.0:10000 --peer qnta-seed-1:18444
-    healthCheckPath: /status
-    disk:
-      name: qnta-seed-2
-      mountPath: /var/qnta
-      sizeGB: 1
-
-  - type: web
     name: qnta-explorer
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerCommand: qnta-explorer
     healthCheckPath: /health
     envVars:
       - key: QNTA_NODE_RPC
-        value: http://qnta-seed-1:10000
-      - key: QNTA_ANCHOR_URL
-        value: http://qnta-anchor:10000
-      - key: QNTA_FEE_LOG_URL
-        value: http://qnta-fees:10000/log
+        value: https://qnta-seed-1.onrender.com
 
   - type: web
     name: qnta-wallet
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerCommand: serve-wallet
     healthCheckPath: /health
     envVars:
       - key: QNTA_NODE_RPC
-        value: http://qnta-seed-1:10000
+        value: https://qnta-seed-1.onrender.com
 
   - type: web
     name: qnta-faucet
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerCommand: qnta-faucet
     healthCheckPath: /health
-    disk:
-      name: qnta-faucet
-      mountPath: /var/qnta
-      sizeGB: 1
     envVars:
       - key: QNTA_NODE_RPC
-        value: http://qnta-seed-1:10000
+        value: https://qnta-seed-1.onrender.com
       - key: QNTA_FAUCET_DIR
-        value: /var/qnta
-
-  - type: web
-    name: qnta-anchor
-    runtime: docker
-    dockerfilePath: ./Dockerfile
-    dockerCommand: qnta-anchor
-    healthCheckPath: /health
-    envVars:
-      - key: QNTA_NODE_RPC
-        value: http://qnta-seed-1:10000
-      - key: QNTA_ANCHOR_EVERY_BLOCKS
-        value: "20"
-      - key: SOLANA_RPC_URL
-        value: https://api.devnet.solana.com
-      - key: ANCHOR_KEYPAIR
-        sync: false
-
-  - type: web
-    name: qnta-fees
-    runtime: docker
-    dockerfilePath: ./Dockerfile
-    dockerCommand: qnta-fees --serve
-    healthCheckPath: /health
-    disk:
-      name: qnta-fees
-      mountPath: /var/qnta
-      sizeGB: 1
-    envVars:
-      - key: QNTA_FEE_LOG
-        value: /var/qnta/fee-log.jsonl
-      - key: QNTA_PAYOUT_STATE
-        value: /var/qnta/payout-state.json
-      - key: QNTA_PAYOUT_PLAN
-        value: /var/qnta/payout-plan.json
-      - key: QNTA_FEE_DRY_RUN
-        value: "1"
-      - key: QNTA_OWNER_ADDRESS
-        sync: false
+        value: /tmp/qnta-faucet

@@ -21,6 +21,7 @@ COPY --from=build /src/target/release/qnta-fees /usr/local/bin/qnta-fees
 COPY --from=build /src/web /opt/quantara/web
 COPY --from=build /src/assets /opt/quantara/assets
 COPY scripts/serve-wallet.sh /usr/local/bin/serve-wallet
-RUN chmod +x /usr/local/bin/serve-wallet
+COPY scripts/seed-entry.sh /usr/local/bin/seed-entry
+RUN chmod +x /usr/local/bin/serve-wallet /usr/local/bin/seed-entry
 EXPOSE 10000
 CMD ["qntad", "--datadir", "/var/qnta", "--listen", "0.0.0.0:18444", "--rpc", "0.0.0.0:10000"]
