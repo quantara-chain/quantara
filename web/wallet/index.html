@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quantara wallet</title>
+  <link rel="icon" href="/brand/quantara-logo-navy.png" type="image/png">
+  <meta property="og:title" content="Quantara wallet">
+  <meta property="og:description" content="Browser wallet for native Quantara ($QNTA). Keys stay in this browser.">
+  <meta property="og:image" content="/brand/quantara-logo-navy.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:image" content="/brand/quantara-logo-navy.png">
+  <style>
+    body { font: 16px/1.45 Georgia, serif; margin: 2rem auto; max-width: 40rem; color: #1c1915; background: #f6f1e7; }
+    button, input, textarea { font: inherit; }
+    input, textarea { width: 100%; box-sizing: border-box; margin: 0.3rem 0 0.8rem; padding: 0.4rem; }
+    code, textarea { font-family: ui-monospace, monospace; font-size: 0.85em; }
+    .warn { background: #fff4d6; padding: 0.6rem 0.8rem; }
+    label { display: block; }
+  </style>
+</head>
+<body>
+  <h1><img src="/brand/quantara-logo-navy.png" alt="" width="56" height="56" style="vertical-align:middle;margin-right:0.4rem">Quantara wallet</h1>
+  <p>Keys are generated in this browser. The seed is encrypted in local storage and is not sent to the node. The node only sees public payment codes and signed transactions.</p>
+  <p class="warn">This is a public testnet wallet. A backup of the seed is the only way back in. The short <code>qnta1</code> address is a hash of the post-quantum public keys. The payment code is the long <code>qnta1</code> string a sender needs if this node has not seen the registration.</p>
+  <label>Node API <input id="node" value=""></label>
+  <div id="locked">
+    <h2>Create or unlock</h2>
+    <label>Password <input id="password" type="password" autocomplete="new-password"></label>
+    <button id="create">Create wallet</button>
+    <button id="unlock">Unlock</button>
+    <p id="setup-error"></p>
+  </div>
+  <div id="open" hidden>
+    <p>Address<br><code id="address"></code></p>
+    <p>Payment code<br><textarea id="paycode" rows="6" readonly></textarea></p>
+    <p>Balance <strong id="balance">…</strong></p>
+    <h2>Receive</h2>
+    <p>Share the address. This page registers the payment code with the node so a short address can be paid.</p>
+    <h2>Send</h2>
+    <label>To <input id="to" placeholder="qnta1… address or payment code"></label>
+    <label>Amount (QNTA) <input id="amount" value="1"></label>
+    <label>Memo <input id="memo"></label>
+    <button id="send">Send</button>
+    <p id="send-out"></p>
+    <h2>Backup</h2>
+    <button id="backup">Download seed</button>
+    <button id="lock">Lock</button>
+  </div>
+  <script type="module">
+    const nodeInput = document.querySelector("#node");
+    nodeInput.value = localStorage.getItem("qnta-node") || `${location.origin}/rpc`;
+    let session = null;
+
+    async function loadWasm() {
+      const mod = await import("./pkg/qnta_wasm.js");
+      await mod.default();
+      return mod;
+    }
+
+    function b64(bytes) {
+      let s = "";
+      bytes = new Uint8Array(bytes);
+      for (const b of bytes) s += String.fromCharCode(b);
+      return btoa(s);
+    }
+    function fromB64(s) {
+      const bin = atob(s);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    async function derive(password, salt) {
+      const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt, iterations: 200000, hash: "SHA-256" },
+        material,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+    async function encryptSeed(seed, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await derive(password, salt);
+      const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(seed));
+      localStorage.setItem("qnta-wallet", JSON.stringify({ salt: b64(salt), iv: b64(iv), ct: b64(ct) }));
+    }
+    async function decryptSeed(password) {
+      const saved = JSON.parse(localStorage.getItem("qnta-wallet") || "null");
+      if (!saved) throw new Error("no wallet in this browser");
+      const key = await derive(password, fromB64(saved.salt));
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(saved.iv) }, key, fromB64(saved.ct));
+      return new TextDecoder().decode(plain);
+    }
+
+    async function rpc(path, opts) {
+      const base = nodeInput.value.replace(/\/$/, "");
+      localStorage.setItem("qnta-node", base);
+      const response = await fetch(base + path, opts);
+      const text = await response.text();
+      if (!response.ok) throw new Error(text);
+      return JSON.parse(text);
+    }
+    async function allBlocks() {
+      const status = await rpc("/status");
+      const blocks = [];
+      for (let from = 0; from <= status.height; from += 20) {
+        const page = await rpc(`/blocks?from=${from}&limit=20`);
+        blocks.push(...page.blocks);
+        if (!page.blocks.length) break;
+      }
+      return { tip: status.height, blocks };
+    }
+
+    function show(wallet) {
+      session = wallet;
+      document.querySelector("#locked").hidden = true;
+      document.querySelector("#open").hidden = false;
+      document.querySelector("#address").textContent = wallet.address;
+      document.querySelector("#paycode").value = wallet.paycode;
+      refresh();
+    }
+
+    async function refresh() {
+      const wasm = await loadWasm();
+      const chain = await allBlocks();
+      const scan = JSON.parse(wasm.scan(session.seed_hex, JSON.stringify(chain.blocks), chain.tip));
+      if (scan.error) throw new Error(scan.error);
+      const qnta = (n) => (n / 1e8).toString();
+      document.querySelector("#balance").textContent = `${qnta(scan.mature)} QNTA mature, ${qnta(scan.immature)} confirming`;
+    }
+
+    document.querySelector("#create").onclick = async () => {
+      try {
+        const wasm = await loadWasm();
+        const wallet = JSON.parse(wasm.create_wallet());
+        await encryptSeed(wallet.seed_hex, document.querySelector("#password").value);
+        await rpc("/paycode", { method: "POST", body: wallet.paycode });
+        show({ ...wallet });
+      } catch (e) { document.querySelector("#setup-error").textContent = e.message; }
+    };
+    document.querySelector("#unlock").onclick = async () => {
+      try {
+        const wasm = await loadWasm();
+        const seed = await decryptSeed(document.querySelector("#password").value);
+        const wallet = JSON.parse(wasm.wallet_from_seed(seed));
+        if (wallet.error) throw new Error(wallet.error);
+        show(wallet);
+      } catch (e) { document.querySelector("#setup-error").textContent = e.message; }
+    };
+    document.querySelector("#send").onclick = async () => {
+      const out = document.querySelector("#send-out");
+      try {
+        const wasm = await loadWasm();
+        let to = document.querySelector("#to").value.trim();
+        if (to.length < 200) {
+          const looked = await rpc("/paycode?id=" + encodeURIComponent(to));
+          to = looked.paycode;
+        }
+        const chain = await allBlocks();
+        const built = JSON.parse(wasm.build_payment(session.seed_hex, JSON.stringify(chain.blocks), chain.tip, to, document.querySelector("#amount").value, document.querySelector("#memo").value));
+        if (built.error) throw new Error(built.error);
+        const posted = await rpc("/tx", { method: "POST", body: built.tx_hex });
+        out.textContent = "Submitted " + posted.txid + ". It confirms when a miner includes it.";
+        refresh();
+      } catch (e) { out.textContent = e.message; }
+    };
+    document.querySelector("#backup").onclick = () => {
+      const blob = new Blob([session.seed_hex + "\n"], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "quantara-seed.txt";
+      a.click();
+    };
+    document.querySelector("#lock").onclick = () => {
+      session = null;
+      document.querySelector("#open").hidden = true;
+      document.querySelector("#locked").hidden = false;
+    };
+  </script>
+</body>
+</html>

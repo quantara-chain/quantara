@@ -1,0 +1,15 @@
+{
+  "name": "Wrapped Quantara",
+  "symbol": "wQNTA",
+  "description": "wQNTA is the SPL token backed by native QNTA locked in the Quantara bridge. It is not the Quantara pump.fun token. The image is the official blue shield with a white Q.",
+  "image": "assets/brand/quantara-logo-navy.png",
+  "token_role": "bridged-native",
+  "properties": {
+    "files": [
+      {
+        "uri": "assets/brand/quantara-logo-navy.png",
+        "type": "image/png"
+      }
+    ]
+  }
+}

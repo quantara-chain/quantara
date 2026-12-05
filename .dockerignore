@@ -1,0 +1,9 @@
+target
+.git
+faucet-data
+qnta-data
+**/*.wallet
+**/anchor-keypair.json
+**/*keypair*.json
+bridge-ledger.json
+qnta-fee-log.jsonl

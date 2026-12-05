@@ -1,0 +1,13 @@
+{
+  "name": "Quantara",
+  "symbol": "QNTA",
+  "description": "Quantara pump.fun token. This is the Solana memecoin on pump.fun. It is not wQNTA, which is the bridged native coin. The image is the official navy-square shield in assets/brand/quantara-logo-navy.png.",
+  "image": "assets/brand/quantara-logo-navy.png",
+  "token_role": "pump.fun",
+  "image_notes": [
+    "Official mark only: blue shield, white Q, transparent background.",
+    "Image file: assets/brand/quantara-logo-navy.png",
+    "Do not crop in a new icon, recolor it, or substitute another logo.",
+    "This listing is the pump.fun token. wQNTA metadata is metadata/wqnta.json and uses the same shield."
+  ]
+}

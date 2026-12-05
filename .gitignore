@@ -1,0 +1,7 @@
+/target
+**/*.wallet
+/devnet-data
+Cargo.lock.bak
+# Solana anchor keypair. The public key is in the docs; this file must not be committed.
+**/anchor-keypair.json
+**/*keypair*.json
