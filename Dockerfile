@@ -1,7 +1,9 @@
 FROM rust:1-bookworm AS build
 WORKDIR /src
-RUN rustup target add wasm32-unknown-unknown \
- && cargo install wasm-bindgen-cli --version 0.2.130 --locked
+# rust-toolchain.toml selects the toolchain and installs the wasm target.
+COPY rust-toolchain.toml .
+RUN (rustup show active-toolchain || rustup toolchain install) && rustup target add wasm32-unknown-unknown && rustc --version && rustup target list --installed
+RUN cargo install wasm-bindgen-cli --version 0.2.130 --locked
 COPY . .
 RUN cargo build --release --bins \
  && cargo build --release --target wasm32-unknown-unknown -p qnta-wasm \
