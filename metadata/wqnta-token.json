@@ -1,0 +1,16 @@
+{
+  "name": "Wrapped Quantara",
+  "symbol": "wQNTA",
+  "description": "Wrapped Quantara (wQNTA): 1:1 Solana representation of native QNTA, a quantum-safe, private proof-of-work layer 1. Minted only against QNTA locked in the bridge.",
+  "image": "https://raw.githubusercontent.com/quantara-chain/quantara/main/assets/brand/quantara-navy-512.png",
+  "external_url": "https://github.com/quantara-chain",
+  "properties": {
+    "files": [
+      {
+        "uri": "https://raw.githubusercontent.com/quantara-chain/quantara/main/assets/brand/quantara-navy-512.png",
+        "type": "image/png"
+      }
+    ],
+    "category": "image"
+  }
+}
